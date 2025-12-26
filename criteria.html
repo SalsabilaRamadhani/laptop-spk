@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Criteria</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4">
+  <div class="d-flex align-items-center mb-3">
+    <h2 class="mb-0">Manajemen Kriteria</h2>
+    <a class="btn btn-secondary ms-auto" href="index.html">Home</a>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header" id="formTitle">Tambah Kriteria</div>
+    <div class="card-body">
+      <form id="formCriteria" class="row g-3">
+        <input type="hidden" id="id" />
+        <div class="col-md-5">
+          <label class="form-label">Nama</label>
+          <input class="form-control" id="name" required placeholder="Harga, RAM, Storage...">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Tipe</label>
+          <select class="form-select" id="type" required>
+            <option value="benefit">Benefit</option>
+            <option value="cost">Cost</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label">Bobot</label>
+          <input class="form-control" id="weight" type="number" step="0.01" required placeholder="0.2">
+          <div class="form-text">Boleh 0–1 atau 0–100 (dinormalisasi otomatis).</div>
+        </div>
+        <div class="col-md-2 d-flex gap-2 align-items-end">
+          <button class="btn btn-primary w-100" type="submit" id="btnSubmit">Tambah</button>
+          <button class="btn btn-outline-secondary w-100 d-none" type="button" id="btnCancel">Batal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Daftar Kriteria</div>
+    <div class="card-body">
+      <table class="table table-bordered table-striped align-middle" id="tableCriteria">
+        <thead>
+          <tr>
+            <th>Nama</th><th>Tipe</th><th>Bobot</th><th style="width:180px;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="text-muted small">
+        Tips: total bobot tidak harus 1/100, nanti dinormalisasi saat PROMETHEE.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { loadState, addCriteria, updateCriteria, deleteCriteria } from "./js/storage.js";
+
+  const formTitle = document.getElementById("formTitle");
+  const form = document.getElementById("formCriteria");
+  const idEl = document.getElementById("id");
+  const nameEl = document.getElementById("name");
+  const typeEl = document.getElementById("type");
+  const weightEl = document.getElementById("weight");
+  const btnSubmit = document.getElementById("btnSubmit");
+  const btnCancel = document.getElementById("btnCancel");
+  const tbody = document.querySelector("#tableCriteria tbody");
+
+  function resetForm() {
+    idEl.value = "";
+    nameEl.value = "";
+    typeEl.value = "benefit";
+    weightEl.value = "";
+    formTitle.textContent = "Tambah Kriteria";
+    btnSubmit.textContent = "Tambah";
+    btnCancel.classList.add("d-none");
+  }
+
+  function render() {
+    const s = loadState();
+    tbody.innerHTML = "";
+    if (s.criteria.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">Belum ada kriteria.</td></tr>`;
+      return;
+    }
+    for (const c of s.criteria) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${escapeHtml(c.name)}</td>
+        <td>${c.type}</td>
+        <td>${c.weight}</td>
+        <td class="d-flex gap-2">
+          <button class="btn btn-sm btn-warning" data-edit="${c.id}">Edit</button>
+          <button class="btn btn-sm btn-danger" data-del="${c.id}">Hapus</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function escapeHtml(str){ return (str ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = idEl.value.trim();
+    const name = nameEl.value.trim();
+    const type = typeEl.value;
+    const weight = Number(weightEl.value);
+
+    if (!name) return;
+
+    if (!id) addCriteria(name, type, weight);
+    else updateCriteria(id, { name, type, weight });
+
+    resetForm();
+    render();
+  });
+
+  btnCancel.addEventListener("click", () => {
+    resetForm();
+  });
+
+  tbody.addEventListener("click", (e) => {
+    const editId = e.target.getAttribute("data-edit");
+    const delId = e.target.getAttribute("data-del");
+    const s = loadState();
+
+    if (editId) {
+      const c = s.criteria.find(x => x.id === editId);
+      if (!c) return;
+      idEl.value = c.id;
+      nameEl.value = c.name;
+      typeEl.value = c.type;
+      weightEl.value = c.weight;
+      formTitle.textContent = `Edit Kriteria`;
+      btnSubmit.textContent = "Update";
+      btnCancel.classList.remove("d-none");
+    }
+
+    if (delId) {
+      if (confirm("Yakin hapus kriteria ini? (rating kolom ini ikut hilang)")) {
+        deleteCriteria(delId);
+        resetForm();
+        render();
+      }
+    }
+  });
+
+  render();
+</script>
+</body>
+</html>

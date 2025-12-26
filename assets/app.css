@@ -1,0 +1,4 @@
+/* kecil aja biar rapi */
+.table-responsive { max-height: 70vh; }
+.sticky-col { position: sticky; left: 0; background: white; z-index: 2; }
+thead th.sticky-col { z-index: 3; }
