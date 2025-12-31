@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Results PROMETHEE</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="assets/app.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4">
+  <div class="d-flex align-items-center mb-2">
+    <h2 class="mb-0">Hasil PROMETHEE</h2>
+    <a class="btn btn-secondary ms-auto" href="index.html">Home</a>
+  </div>
+
+  <div id="errorBox" class="alert alert-danger d-none"></div>
+
+  <div class="card mb-3">
+    <div class="card-header">Bobot Kriteria (dinormalisasi)</div>
+    <div class="card-body" id="weightsBox"></div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header">Flow & Ranking</div>
+    <div class="card-body">
+      <table class="table table-bordered table-striped align-middle" id="flowTable">
+        <thead>
+          <tr><th style="width:80px;">Rank</th><th>Laptop</th><th style="width:140px;">Φ⁺</th><th style="width:140px;">Φ⁻</th><th style="width:140px;">Φ</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">Matriks Preferensi Global π(a,b)</div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-bordered table-sm align-middle" id="piTable">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <small class="text-muted">π(a,b) mendekati 1 = a lebih unggul dari b (berdasarkan bobot & tipe kriteria).</small>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { loadState } from "./js/storage.js";
+  import { runPromethee } from "./js/promethee.js";
+
+  const errorBox = document.getElementById("errorBox");
+  const weightsBox = document.getElementById("weightsBox");
+  const flowBody = document.querySelector("#flowTable tbody");
+  const piHead = document.querySelector("#piTable thead");
+  const piBody = document.querySelector("#piTable tbody");
+
+  function escapeHtml(str){ return (str ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+  function showError(msg) {
+    errorBox.classList.remove("d-none");
+    errorBox.textContent = msg;
+  }
+
+  function render() {
+    const s = loadState();
+    errorBox.classList.add("d-none");
+    weightsBox.innerHTML = "";
+    flowBody.innerHTML = "";
+    piHead.innerHTML = "";
+    piBody.innerHTML = "";
+
+    try {
+      const { pi, flows, ranking, criteriaW } = runPromethee(s.alternatives, s.criteria, s.ratings);
+
+      // weights
+      weightsBox.innerHTML = `<div class="row"></div>`;
+      const row = weightsBox.querySelector(".row");
+      for (const c of criteriaW) {
+        const col = document.createElement("div");
+        col.className = "col-md-4 mb-2";
+        col.innerHTML = `
+          <div class="border rounded p-2 bg-white">
+            <b>${escapeHtml(c.name)}</b>
+            <div class="text-muted small">type: ${c.type} | raw w: ${c.weight} | norm w: ${c.wNorm.toFixed(4)}</div>
+          </div>
+        `;
+        row.appendChild(col);
+      }
+
+      // ranking + flows
+      let rank = 1;
+      for (const a of ranking) {
+        const f = flows[a.id];
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><b>${rank++}</b></td>
+          <td><b>${escapeHtml(a.name)}</b><br><small class="text-muted">${escapeHtml(a.description||"")}</small></td>
+          <td>${f.phiPlus.toFixed(4)}</td>
+          <td>${f.phiMinus.toFixed(4)}</td>
+          <td><b>${f.phi.toFixed(4)}</b></td>
+        `;
+        flowBody.appendChild(tr);
+      }
+
+      // pi table
+      let head = `<tr><th class="sticky-col" style="min-width:220px;">π(a,b)</th>`;
+      for (const b of s.alternatives) head += `<th style="min-width:140px;">${escapeHtml(b.name)}</th>`;
+      head += `</tr>`;
+      piHead.innerHTML = head;
+
+      for (const a of s.alternatives) {
+        const tr = document.createElement("tr");
+        let rowHtml = `<td class="sticky-col"><b>${escapeHtml(a.name)}</b></td>`;
+        for (const b of s.alternatives) {
+          rowHtml += `<td class="text-center">${a.id === b.id ? "-" : (pi[a.id][b.id]).toFixed(4)}</td>`;
+        }
+        tr.innerHTML = rowHtml;
+        piBody.appendChild(tr);
+      }
+
+    } catch (err) {
+      showError(err.message || "Gagal menjalankan PROMETHEE.");
+    }
+  }
+
+  render();
+</script>
+</body>
+</html>
